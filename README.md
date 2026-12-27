@@ -2,7 +2,7 @@
 
 Управление ноутбуком с основного ПК по домашней сети. F8 открывает экран ноутбука на втором мониторе и возвращает управление на ПК.
 
-[Скачать SwitchLink-Windows.zip](https://github.com/Mashir0ch/SwitchLink/releases/download/v0.1.0/SwitchLink-Windows.zip) · [Подробная инструкция](README.txt)
+[Скачать SwitchLink-Windows.zip](dist/SwitchLink-Windows.zip?raw=true) · [Подробная инструкция](README.txt)
 
 ## Первый запуск
 
