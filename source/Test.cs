@@ -95,15 +95,54 @@ partial class Link {
         Test(Advance(0,0,100)==100 && Advance(100,109,100)==200 && Advance(200,720,100)==820);
         Console.WriteLine("File collisions, traversal, interrupted transfer, monitor bounds and pacing OK");
     }
+    static void ShortcutTests(){
+        var handler=new Shortcuts();
+        const int F8=119;
+        Test(!handler.Route(68,true,F8) && !handler.Route(9,true,F8));
+        foreach(var pair in new[]{new[]{164,9},new[]{165,9},new[]{91,68},new[]{92,69},new[]{164,115}}) {
+            Test(handler.Route(pair[0],true,F8));
+            Test(!handler.Route(F8,true,F8));
+            Test(handler.Route(pair[1],true,F8));
+            Test(handler.Route(pair[1],true,F8));
+            Test(handler.Route(pair[0],false,F8));
+            Test(handler.Route(pair[1],false,F8));
+            Test(!handler.Route(pair[1],true,F8));
+        }
+        handler.Route(91,true,F8);handler.Reset();
+        Test(!handler.Route(68,true,F8));
+        var q=new InputQueue();var data=new byte[1536];
+        for(int i=0;i<1000;i++)Test(q.Push(5,-3,2));
+        Test(q.Push(3,164,1)&&q.Push(3,9,1)&&q.Push(3,9,0)&&q.Push(3,164,0));
+        Test(q.Push(4,1,1)&&q.Push(4,2,2)&&q.Push(0,0,0));
+        Test(q.Drain(data)==84);
+        var r=new BinaryReader(new MemoryStream(data));
+        foreach(int n in new[]{5,-3000,2000,3,164,1,3,9,1,3,9,0,3,164,0,4,2,2,0,0,0})Test(n==r.ReadInt32());
+        for(int i=0;i<40;i++) {
+            for(int j=0;j<93;j++)Test(q.Push(3,j,i));
+            Test(q.Drain(data)==93*12);
+            for(int j=0;j<93;j++)Test(BitConverter.ToInt32(data,j*12+4)==j && BitConverter.ToInt32(data,j*12+8)==i);
+        }
+        Test(q.Drain(data)==0);
+        Console.WriteLine("System chords, reset, mouse coalescing, input ordering and wrap OK");
+    }
+    static void VideoTests(){
+        Test(ValidSize(1280,720)&&ValidSize(1920,1080)&&!ValidSize(1281,720)&&!ValidSize(1920,-2));
+        var bytes=VideoHeader(3000,1280,720,7,-90,777);
+        Test(bytes.Length==28);
+        int i=0;
+        foreach(int n in new[]{int.MinValue+1,3000,1280,720,7,-90,777}){
+            Test(BitConverter.ToInt32(bytes,i)==n);i+=4;
+        }
+        if(!Windows)Test(!GpuVideo.Available);
+        Console.WriteLine("Video negotiation header, dimensions and fallback OK");
+    }
     public static void Check(string dir) {
         TransferTests();
         DiscoveryTests();
         var x=(Link)FormatterServices.GetUninitializedObject(typeof(Link));
-        GC.SuppressFinalize(x);var m=new MemoryStream();x.write=new BinaryWriter(m);
-        x.Send(1,1280);x.Send(5,-40,79);x.Send(7,3,0,new byte[]{1,2,3});x.Send(0);
-        m.Position=0;var r=new BinaryReader(m);
-        foreach(var n in new[]{1,1280,0,5,-40,79,7,3,0})Test(r.ReadInt32()==n);
-        Test(r.ReadBytes(3).Last()==3&&r.ReadInt32()==0);
+        GC.SuppressFinalize(x);
+        ShortcutTests();
+        VideoTests();
         var secret=Guid.NewGuid().ToByteArray();Test(x.Unprotect(x.Protect(secret)).SequenceEqual(secret));
         Console.WriteLine("Protocol and protected data OK");
         UpdateTests(dir);

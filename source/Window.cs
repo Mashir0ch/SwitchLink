@@ -3,7 +3,7 @@ using System.IO;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using System.Threading.Tasks;
+
 
 partial class Link {
     static readonly Color Ink=Color.FromArgb(234,241,252), Muted=Color.FromArgb(161,178,204),
@@ -60,7 +60,7 @@ partial class Link {
         Caption("Обновления  ·  GitHub",0,160,262,25);
         check=ActionButton(prefs,"Проверить",324,154,148,36,false,()=>CheckUpdate(false));
         updateHelp=Caption("",0,204,472,58);
-        Caption("При запуске SwitchLink сам проверяет и ставит обновления.",0,258,472,45);
+        SetupVideoOptions();
         reset=ActionButton(prefs,"Забыть пару",0,315,184,45,false,Forget);
         ActionButton(prefs,"Готово",258,315,214,45,true,()=>ShowOptions(false));
         prefs.Visible=false;SetupSharing();
@@ -90,7 +90,7 @@ partial class Link {
         }
     }
     void Home(string message) {
-        animate.Stop();cancel.Visible=false;
+        Text="SwitchLink";animate.Stop();cancel.Visible=false;
         settings.Visible=true;
         pc.Visible=!paired||!pairedHost;laptop.Visible=!paired||pairedHost;
         pc.Bounds=Box(32,299,paired?472:229,50);
@@ -133,7 +133,7 @@ partial class Link {
             Draw(g,title,18,161,500,44,26,Ink,true,true);
             Draw(g,detail,30,207,476,78,15,Muted,false,true);
             Draw(g,updateText,30,389,340,46,13,Muted);
-            if(busy) Draw(g,lastNetwork==""?"Домашняя сеть":lastNetwork,372,389,134,46,13,Mint,false,true);
+            if(busy) Draw(g,connected&&modeLabel!=""?modeLabel:lastNetwork==""?"Домашняя сеть":lastNetwork,372,389,134,46,13,Mint,false,true);
         }
     }
 }

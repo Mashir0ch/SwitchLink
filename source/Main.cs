@@ -14,7 +14,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Diagnostics;
 using System.Reflection;
-[assembly:AssemblyVersion("0.3.0.0")]
+[assembly:AssemblyVersion("0.4.0.0")]
 partial class Link : Form {
     [DllImport("user32")] static extern bool SetProcessDPIAware();
     [STAThread] static void Main(string[] args) {
@@ -67,6 +67,7 @@ partial class Link : Form {
             queued=host;State("Готовлю подключение","Сначала проверю обновления.",false);
             cancel.Text="Отмена";return;
         }
+        useGpu=accelerate.Checked;
         busy=true;stop=false;
         width=int.Parse(size.Text);target=screens[display.SelectedIndex].Bounds;
         hot=(Keys)Enum.Parse(typeof(Keys),key.Text);
@@ -93,7 +94,9 @@ partial class Link : Form {
                             error=e.SocketErrorCode==SocketError.AddressAlreadyInUse?"Порт занят. Закрой старую версию SwitchLink.":"Ошибка сети · "+e.SocketErrorCode;break;
                         }
                     } finally {
+                        CloseDecoder();
                         if(socket!=null) socket.Close();
+                        if(inputSender!=null){inputSender.Finish();inputSender=null;}
                         EndSharing();
                         if(tls!=null)try{tls.Dispose();}catch(IOException){}
                         tls=null;socket=null;
@@ -190,12 +193,14 @@ partial class Link : Form {
         }
         read=new BinaryReader(tls);write=new BinaryWriter(tls);
         Pair();
+        decoderFailed=false;requestGpu=false;modeLabel="";
         if(stop)return;
         if(server) {
             Ui(()=>{connected=true;State("ПК подключён","Перетащи файлы сюда для отправки на ПК.",true);});
             try{ControlLoop();}finally{active=false;ReleaseAll();}
         } else {
             connection.ReceiveTimeout=0;
+            inputSender=new InputSender(write,connection);
             Ui(()=>{Ready();connected=true;State("Ноутбук подключён",hot+"   Открыть или скрыть экран ноутбука\nF3   Монитор      F4   Окно      F5   Режим мыши",true);});
             if(!stop){Send(10);Receive();}
         }

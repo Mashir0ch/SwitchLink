@@ -12,9 +12,16 @@ partial class Link {
  [StructLayout(LayoutKind.Sequential)]struct Device{public ushort page,usage;public uint flags;public IntPtr window;}
  class Viewer:Form{
   public Action<int,int> motion;
+  readonly byte[] raw=new byte[128];
+  protected override bool IsInputKey(Keys keyData){
+   switch(keyData & Keys.KeyCode){
+    case Keys.Tab:case Keys.Up:case Keys.Down:case Keys.Left:case Keys.Right:return true;
+   }
+   return base.IsInputKey(keyData);
+  }
   protected override void WndProc(ref Message m){
    if(m.Msg==255){
-    uint n=128;byte[] data=new byte[n];int h=8+2*IntPtr.Size;
+    uint n=128;byte[] data=raw;int h=8+2*IntPtr.Size;
     uint got=GetRawInputData(m.LParam,0x10000003,data,ref n,(uint)h);
     if(got<=128&&got>=h+24&&BitConverter.ToInt32(data,0)==0&&(data[h]&1)==0)
      motion(BitConverter.ToInt32(data,h+12),BitConverter.ToInt32(data,h+16));
@@ -37,7 +44,7 @@ partial class Link {
     view.Show();if(!windowed)view.Bounds=target;
     view.Activate();SetForegroundWindow(view.Handle);
     if(GetForegroundWindow()!=view.Handle){view.Hide();State("Ноутбук подключён","Windows не дала фокус. Повтори переключение.",true);return;}
-    active=true; Send(1,width);Confine();Cursor.Position=Center();
+    active=true;AttachShortcuts();StartStream();Confine();Cursor.Position=Center();
    }
   }
   base.WndProc(ref m);
@@ -47,7 +54,7 @@ partial class Link {
   Cursor.Clip=windowed&&!game?Rectangle.Empty:picture.RectangleToScreen(picture.ClientRectangle);
  }
  void FreeInput() {
-  toggles.Clear();
+  DetachShortcuts();toggles.Clear();
   Cursor.Clip=Rectangle.Empty;
   if(game)Cursor.Show();
   game=false;
@@ -77,11 +84,11 @@ partial class Link {
    view.TopMost=!windowed;
    view.FormBorderStyle=windowed?FormBorderStyle.Sizable:FormBorderStyle.None;
    if(windowed) {
-    view.Text="SwitchLink   ·   F3  Монитор     F4  Во весь экран     ·     Перетащи файлы сюда";
+    view.Text="SwitchLink   ·   "+modeLabel+"   ·   F3  Монитор     F4  Во весь экран     ·     Перетащи файлы сюда";
     view.Bounds=screen.WorkingArea.Contains(savedWindow)&&!savedWindow.IsEmpty?savedWindow:WindowBounds(screen.WorkingArea);
    } else view.Bounds=target;
    view.Activate();RegisterMouse();Confine();Cursor.Position=Center();
-  } finally {switching=false;}
+  } finally {switching=false;AttachShortcuts();}
  }
  void HideView(){
   if(!active)return;
@@ -90,7 +97,7 @@ partial class Link {
   ClearFrames();
  }
  void RemoveViewer(){
-  pulse.Stop();
+  pulse.Stop();DetachShortcuts();
   UnregisterHotKey(Handle,1);
   HideView();
   view.Dispose();view=null;
@@ -103,6 +110,7 @@ partial class Link {
   view.Controls.Add(picture);
   view.motion=(x,y)=>{if(active&&game&&(x!=0||y!=0))Send(5,x,y);};
   RegisterMouse();DropTarget(picture);
+  view.Activated+=(s,e)=>{if(!switching)AttachShortcuts();};
   view.Deactivate+=(s,e)=>{
    if(!active||switching)return;
    if(windowed)FreeInput();else HideView();

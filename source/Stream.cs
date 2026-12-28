@@ -16,7 +16,7 @@ partial class Link {
  void Key(int k,bool down){
   if(k<1||k>254)return;
   if(down)held.Add(k);else if(!held.Remove(k))return;
-  uint ext=(k>=33&&k<=46||k==163||k==165)?1u:0;
+  uint ext=(k>=33&&k<=46||k==91||k==92||k==163||k==165)?1u:0;
   keybd_event((byte)k,(byte)MapVirtualKey((uint)k,0),ext|(down?0u:2u),UIntPtr.Zero);
  }
  void Mouse(int f,int data){
@@ -46,6 +46,8 @@ partial class Link {
     if(cmd==1){
      width=Math.Max(640,Math.Min(1920,a));
      if(!extended)Interlocked.Exchange(ref pending,0);
+     Interlocked.Increment(ref streamEpoch);
+     requestGpu=extended && useGpu && b==H264Request;
      active=true;next.Set();continue;
     }
     if(cmd==2){Acknowledge();next.Set();continue;}
@@ -65,21 +67,15 @@ partial class Link {
   do {n=Volatile.Read(ref pending);if(n==0)return;}
   while(Interlocked.CompareExchange(ref pending,n-1,n)!=n);
  }
- void Send(int cmd,int a=0,int b=0,byte[] payload=null){
-  try{lock(write){
-   using(var ms=new MemoryStream()){
-    var packet=new BinaryWriter(ms); packet.Write(cmd);packet.Write(a);packet.Write(b);
-    if(payload!=null)packet.Write(payload);write.Write(ms.GetBuffer(),0,(int)ms.Length);
-   }
-  }}catch{var c=socket;if(c!=null)c.Close();}
- }
  void Receive(){
   while(true){
    int n=read.ReadInt32();
+   if(n==H264Packet){ReceiveHardware();continue;}
    if(n==int.MinValue){HandleExtra(read.ReadInt32(),read.ReadInt32());continue;}
    if(n<0){ReceiveText(-n);continue;}
    if(n==0||n>8388608)throw new IOException();
    int gen=Volatile.Read(ref generation);
+   CloseDecoder();Mode("JPEG");
    var frame=new Frame(read,n);
    Send(2);
    if(active && gen==Volatile.Read(ref generation)){
