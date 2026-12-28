@@ -14,7 +14,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Diagnostics;
 using System.Reflection;
-[assembly:AssemblyVersion("0.2.0.0")]
+[assembly:AssemblyVersion("0.3.0.0")]
 partial class Link : Form {
     [DllImport("user32")] static extern bool SetProcessDPIAware();
     [STAThread] static void Main(string[] args) {
@@ -94,6 +94,7 @@ partial class Link : Form {
                         }
                     } finally {
                         if(socket!=null) socket.Close();
+                        EndSharing();
                         if(tls!=null)try{tls.Dispose();}catch(IOException){}
                         tls=null;socket=null;
                         Ui(()=>{if(view!=null)RemoveViewer();connected=false;});
@@ -191,12 +192,12 @@ partial class Link : Form {
         Pair();
         if(stop)return;
         if(server) {
-            Ui(()=>{connected=true;State("ПК подключён","Можно управлять ноутбуком с ПК. Чтобы остановить доступ, нажми «Отключить».",true);});
+            Ui(()=>{connected=true;State("ПК подключён","Перетащи файлы сюда для отправки на ПК.",true);});
             try{ControlLoop();}finally{active=false;ReleaseAll();}
         } else {
             connection.ReceiveTimeout=0;
-            Ui(()=>{Ready();connected=true;State("Ноутбук подключён",hot+"   Открыть или скрыть экран ноутбука\nF5   Режим мыши      F6 / F7   Передать текст",true);});
-            if(!stop) Receive();
+            Ui(()=>{Ready();connected=true;State("Ноутбук подключён",hot+"   Открыть или скрыть экран ноутбука\nF3   Монитор      F4   Окно      F5   Режим мыши",true);});
+            if(!stop){Send(10);Receive();}
         }
     }
 }

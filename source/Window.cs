@@ -63,7 +63,7 @@ partial class Link {
         Caption("При запуске SwitchLink сам проверяет и ставит обновления.",0,258,472,45);
         reset=ActionButton(prefs,"Забыть пару",0,315,184,45,false,Forget);
         ActionButton(prefs,"Готово",258,315,214,45,true,()=>ShowOptions(false));
-        prefs.Visible=false;
+        prefs.Visible=false;SetupSharing();
         pulse.Tick+=(s,e)=>{if(socket!=null&&socket.Connected)Send(9);else pulse.Stop();};
         animate.Tick+=(s,e)=>{tick++;Invalidate(Box(215,102,106,32));};
         Shown+=(s,e)=>{
@@ -102,6 +102,7 @@ partial class Link {
     }
     void State(string heading,string text,bool ready) {
         title=heading;detail=text;pc.Visible=laptop.Visible=settings.Visible=false;
+        if(!ready||!extended)cancel.Bounds=Box(32,299,472,50);
         cancel.Visible=true;cancel.Text=ready?"Отключить":server?"Прекратить ожидание":"Остановить поиск";
         animate.Enabled=!ready;Invalidate();
     }

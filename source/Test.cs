@@ -67,7 +67,36 @@ partial class Link {
         } finally {File.Delete(path);File.Delete(path+".previous");}
         Console.WriteLine("Release signature, file integrity and rollback OK");
     }
+    static void TransferTests() {
+        string dir=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try {
+            foreach(var bad in new[]{"../bad","..","/test","name:stream","CON.txt","a\\b","bad."}) {
+                try{using(new IncomingFile(dir,bad,3))Test(false);}catch(InvalidDataException){}
+            }
+            using(var f=new IncomingFile(dir,"first.txt",9)){
+                f.Append(new byte[]{1,2});
+                try{f.Commit();Test(false);}catch(InvalidDataException){}
+            }
+            using(var f=new IncomingFile(dir,"first.txt",1)){
+                try{f.Append(new byte[]{1,2});Test(false);}catch(InvalidDataException){}
+            }
+            Test(!Directory.EnumerateFiles(dir).Any());
+            foreach(string name in new[]{"файл.txt","файл (1).txt"}) {
+                using(var f=new IncomingFile(dir,"файл.txt",3)){
+                    f.Append(new byte[]{7,8});f.Append(new byte[]{9});
+                    Test(f.Commit()==name);
+                }
+                Test(File.ReadAllBytes(Path.Combine(dir,name)).SequenceEqual(new byte[]{7,8,9}));
+            }
+        }finally{Directory.Delete(dir,true);}
+        var area=new System.Drawing.Rectangle(-1920,-80,1920,1040);
+        Test(area.Contains(WindowBounds(area)));
+        Test(Advance(0,0,100)==100 && Advance(100,109,100)==200 && Advance(200,720,100)==820);
+        Console.WriteLine("File collisions, traversal, interrupted transfer, monitor bounds and pacing OK");
+    }
     public static void Check(string dir) {
+        TransferTests();
         DiscoveryTests();
         var x=(Link)FormatterServices.GetUninitializedObject(typeof(Link));
         GC.SuppressFinalize(x);var m=new MemoryStream();x.write=new BinaryWriter(m);
