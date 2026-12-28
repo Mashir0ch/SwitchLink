@@ -8,3 +8,7 @@ bin/
 obj/
 
 !dist/SwitchLink-Windows.zip
+!dist/SwitchLink.exe
+*.pem
+*.key
+*.previous

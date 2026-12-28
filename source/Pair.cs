@@ -11,26 +11,27 @@ partial class Link {
  static string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SwitchLink");
  static string config=Path.Combine(folder,"pair.dat");
  string fingerprint="",token="";
- bool paired;
+ bool paired, pairedHost;
+ IPAddress saved;
  byte[] Protect(byte[] bytes){return ProtectedData.Protect(bytes,null,DataProtectionScope.CurrentUser);}
  byte[] Unprotect(byte[] bytes){return ProtectedData.Unprotect(bytes,null,DataProtectionScope.CurrentUser);}
  void Save(bool server){
   Invoke(new Action(()=>{
    Directory.CreateDirectory(folder);
-   var data=string.Join("\n",server?"host":"client",ip.Text.Trim(),fingerprint,token,display.SelectedIndex.ToString(),key.SelectedIndex.ToString(),size.SelectedIndex.ToString());
+   var data=string.Join("\n",server?"host":"client",saved==null?"":saved.ToString(),fingerprint,token,display.SelectedIndex.ToString(),key.SelectedIndex.ToString(),size.SelectedIndex.ToString());
    File.WriteAllBytes(config,Protect(System.Text.Encoding.UTF8.GetBytes(data)));
-   paired=true;
+   paired=true;pairedHost=server;
   }));
  }
  void Restore(){
   if(!File.Exists(config))return;
   try{
    var data=System.Text.Encoding.UTF8.GetString(Unprotect(File.ReadAllBytes(config))).Split('\n');
-   ip.Text=data[1];fingerprint=data[2];token=data[3];
+   IPAddress.TryParse(data[1],out saved);fingerprint=data[2];token=data[3];
    display.SelectedIndex=Math.Min(display.Items.Count-1,int.Parse(data[4]));
    key.SelectedIndex=int.Parse(data[5]);size.SelectedIndex=int.Parse(data[6]);
-   paired=true;Start(data[0]=="host");
-  }catch{status.Text="Не удалось загрузить пару. Сбрось настройки.";}
+   paired=true;pairedHost=data[0]=="host";
+  }catch{paired=false;fingerprint="";token="";}
  }
  X509Certificate2 Identity(){
   Directory.CreateDirectory(folder);
@@ -45,40 +46,28 @@ partial class Link {
    }
   }
  }
- void Connect(IPAddress addr){
-  Info("Ожидание ноутбука "+addr+"…");
-  while(true){
-   socket=new TcpClient();
-   try{socket.Connect(addr,Port);return;}
-   catch(SocketException){socket.Close();if(!paired||IsDisposed)throw;Thread.Sleep(1200);addr=Discover()??addr;}
-  }
- }
- void Serve(){
-  using(var cert=Identity()){
-   var random=new byte[32];
-   
-   listener=new TcpListener(IPAddress.Any,Port);listener.Start();Advertise(Pin(cert));
-   Info((paired?"Пара сохранена":"Первый ПК • 60 с")+"\nОжидание ПК\n"+string.Join("\n",System.Net.Dns.GetHostAddresses(System.Net.Dns.GetHostName()).Where(Local)));
-   if(!paired&&!listener.Server.Poll(60000000,SelectMode.SelectRead))throw new IOException("Время вышло.");
-   socket=listener.AcceptTcpClient();listener.Stop(); Open();
-   var peer=((IPEndPoint)socket.Client.RemoteEndPoint).Address;
-   if(!Local(peer))throw new IOException("Только локальная сеть");
-   socket.ReceiveTimeout=10000;
-   tls=new System.Net.Security.SslStream(socket.GetStream(),false);
-   tls.AuthenticateAsServer(cert,false,System.Security.Authentication.SslProtocols.Tls12,false);
-   Streams();
+ void Pair() {
+  const string invalid="Устройства сохранили разные пары. Сбрось пару на обоих в настройках.";
+  if(server) {
    byte[] auth=read.ReadBytes(32);
-   if(auth.Length!=32)throw new IOException();
-   if(paired){
-    if(Convert.ToBase64String(auth)!=token)throw new IOException("Неверная пара");
-   }else{
-    if(auth.Any(b=>b!=0))throw new IOException("Сбрось пару на ПК");
-    using(var rng=RandomNumberGenerator.Create())rng.GetBytes(random);
-    token=Convert.ToBase64String(random);Save(true);
+   if(auth.Length!=32)throw new EndOfStreamException();
+   if(paired?Convert.ToBase64String(auth)!=token:auth.Any(b=>b!=0)) {
+    write.Write((byte)0);
+    throw new InvalidDataException(invalid);
    }
-   Info("Подключён "+peer+"\nДля прекращения доступа закрой окно.");
-   write.Write((byte)1);write.Write(Convert.FromBase64String(token));socket.ReceiveTimeout=6000;
-   try{ControlLoop();}finally{ReleaseAll();}
+   if(!paired) {
+    byte[] secret=new byte[32];
+    using(var rng=RandomNumberGenerator.Create())rng.GetBytes(secret);
+    token=Convert.ToBase64String(secret);
+    Save(true);
+   }
+   write.Write((byte)1);write.Write(Convert.FromBase64String(token));
+  } else {
+   write.Write(paired?Convert.FromBase64String(token):new byte[32]);
+   if(read.ReadByte()!=1)throw new InvalidDataException(invalid);
+   var secret=read.ReadBytes(32);
+   if(secret.Length!=32)throw new EndOfStreamException();
+   token=Convert.ToBase64String(secret);Save(false);
   }
  }
 }

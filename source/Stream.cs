@@ -41,7 +41,10 @@ partial class Link {
  AutoResetEvent next=new AutoResetEvent(false);
  void ControlLoop(){
   var bounds=Screen.PrimaryScreen.Bounds;
-  Task.Run(()=>{try{Video(bounds);}catch{socket.Close();}});
+  var current=socket;
+  next.Reset();
+  var sender=Task.Run(()=>{try{Video(bounds);}catch{current.Close();}});
+  try{
   while(true){
    int cmd=read.ReadInt32(),a=read.ReadInt32(),b=read.ReadInt32();
    if(cmd==0){active=false;ReleaseAll();continue;}
@@ -61,6 +64,8 @@ partial class Link {
      break;
    }
   }
+ }
+ finally{active=false; current.Close();next.Set();sender.Wait();}
  }
  void Video(Rectangle r){
   var codec=ImageCodecInfo.GetImageEncoders().First(c=>c.MimeType=="image/jpeg");
@@ -94,7 +99,7 @@ partial class Link {
     var packet=new BinaryWriter(ms); packet.Write(cmd);packet.Write(a);packet.Write(b);
     if(payload!=null)packet.Write(payload);write.Write(ms.GetBuffer(),0,(int)ms.Length);
    }
-  }}catch{socket.Close();}
+  }}catch{var c=socket;if(c!=null)c.Close();}
  }
  void Receive(){
   while(true){

@@ -31,7 +31,7 @@ partial class Link {
    else{
     previous=GetForegroundWindow();before=Cursor.Position;
     view.Bounds=target;view.Show();view.Bounds=target;view.Activate();SetForegroundWindow(view.Handle);
-    if(GetForegroundWindow()!=view.Handle){view.Hide();status.Text="Windows не дала фокус. Повтори переключение.";return;}
+    if(GetForegroundWindow()!=view.Handle){view.Hide();State("Ноутбук подключён","Windows не дала фокус. Повтори переключение.",true);return;}
     active=true; Send(1,width);Cursor.Clip=target;Cursor.Position=Center();
    }
   }
@@ -44,14 +44,19 @@ partial class Link {
   view.Hide();Cursor.Position=before;SetForegroundWindow(previous);Send(0);
   var old=picture.Image;picture.Image=null;if(old!=null)old.Dispose();
  }
+ void RemoveViewer(){
+  pulse.Stop();
+  UnregisterHotKey(Handle,1);
+  HideView();
+  view.Dispose();view=null;
+ }
  void Ready(){
   if(!RegisterHotKey(Handle,1,0x4000,(uint)hot))throw new Exception("Клавиша занята");
-  status.Text="Подключено  ·  "+hot+" открыть / скрыть\nF5 режим мыши   F6 текст → ноутбук   F7 → ПК\nCtrl + Shift + Esc — выход из управления";
   view=new Viewer{FormBorderStyle=FormBorderStyle.None,StartPosition=FormStartPosition.Manual,TopMost=true,ShowInTaskbar=false,KeyPreview=true};
   picture=new PictureBox{Dock=DockStyle.Fill,BackColor=Color.Black,SizeMode=PictureBoxSizeMode.Zoom};
   view.Controls.Add(picture);
   view.motion=(x,y)=>{if(active&&game&&(x!=0||y!=0))Send(5,x,y);};
-  if(!RegisterRawInputDevices(new[]{new Device{page=1,usage=2,window=view.Handle}},1,(uint)Marshal.SizeOf(typeof(Device))))status.Text+="\nRaw Input недоступен";
+  if(!RegisterRawInputDevices(new[]{new Device{page=1,usage=2,window=view.Handle}},1,(uint)Marshal.SizeOf(typeof(Device))))lastNetwork+=" · Raw Input недоступен";
   view.Deactivate+=(s,e)=>HideView();
   view.FormClosing+=(s,e)=>{if(e.CloseReason==CloseReason.UserClosing){e.Cancel=true;HideView();}};
   view.KeyDown+=(s,e)=>{
@@ -74,7 +79,7 @@ partial class Link {
   };
   picture.MouseDown+=(s,e)=>ButtonEvent(e,true);picture.MouseUp+=(s,e)=>ButtonEvent(e,false);
   view.MouseWheel+=(s,e)=>{if(active)Send(6,2048,e.Delta);};
-  pulse.Tick+=(s,e)=>{if(socket.Connected)Send(9);else pulse.Stop();};pulse.Start();
+  pulse.Start();
  }
  void ButtonEvent(MouseEventArgs e,bool down){
   int f=e.Button==MouseButtons.Left?2:e.Button==MouseButtons.Right?8:e.Button==MouseButtons.Middle?32:0;
