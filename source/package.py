@@ -26,3 +26,4 @@ dist.mkdir(exist_ok=True)
 with zipfile.ZipFile(dist / 'SwitchLink-Windows.zip', 'w', compression=zipfile.ZIP_DEFLATED) as z:
     z.write(dist / 'SwitchLink.exe', 'SwitchLink.exe')
     z.write(root / 'README.txt', 'README.txt')
+    z.write(root / 'NOTICE.txt', 'NOTICE.txt')

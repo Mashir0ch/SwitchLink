@@ -133,7 +133,24 @@ partial class Link {
         foreach(int n in new[]{int.MinValue+1,3000,1280,720,7,-90,777}){
             Test(BitConverter.ToInt32(bytes,i)==n);i+=4;
         }
-        if(!Windows)Test(!GpuVideo.Available);
+        Test(ParseTag(0)=="" && ParseTag(12345)=="");
+        Test(ParseTag(VersionTag(new Version(1,2,33)))=="1.2.33");
+        Test(ParseTag(CurrentTag)==Updater.VersionText);
+        for(int mode=0;mode<Modes.Length;mode++){
+            var packet=StatusPacket(Modes[mode]);
+            Test(packet.Length==5 && packet[4]==mode && BitConverter.ToInt32(packet,0)==CurrentTag);
+        }
+        Test(StatusPacket("unknown")[4]==0 && TurboRequest!=H264Request);
+        var stats=new PaintStats();
+        stats.Reset(100);
+        for(int j=1;j<=50;j++)stats.Painted(100+20*j);
+        Test(stats.Sample(1099,1000)==null);
+        Test(stats.Sample(1100,1000)=="50 FPS   ·   Макс. пауза 20 мс");
+        Test(stats.Sample(2100,1000)=="0 FPS   ·   Макс. пауза 1000 мс");
+        stats.Reset(2100);
+        Test(stats.Sample(3100,1000)=="0 FPS");
+        if(!Windows)Test(!GpuVideo.Available && FastJpeg.Open()==null);
+        Console.WriteLine("Version exchange, legacy clients, mode reports and paint times OK");
         Console.WriteLine("Video negotiation header, dimensions and fallback OK");
     }
     public static void Check(string dir) {

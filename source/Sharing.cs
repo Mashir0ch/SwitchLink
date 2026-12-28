@@ -110,10 +110,10 @@ partial class Link {
             return true;
         } catch{if(current!=null&&dest==write)current.Close();return false;}
     }
-    void HandleExtra(int cmd,int n) {
+    void HandleExtra(int cmd,int n,int tag=0) {
         if(cmd==Hello && n==0 && !extended) {
             extended=true;
-            if(server)Extra(write,Hello);
+            if(server){peerVersion=ParseTag(tag);Extra(write,Hello);ReportMode();}
             Ui(()=>{
                 sequence=Sequence();clipboardTimer.Start();shareText.Visible=true;
                 inbox.Visible=true;cancel.Bounds=Box(272,299,232,50);
@@ -127,6 +127,7 @@ partial class Link {
         if(n<0||n>Chunk)throw new InvalidDataException();
         byte[] bytes=ReadExact(n);
         switch(cmd) {
+            case VideoStatus:ReadStatus(bytes);break;
             case ReleaseInput:if(server)ReleaseAll();break;
             case FileBegin:
                 if(incoming!=null || n<=8 || n>1032)throw new InvalidDataException();
@@ -213,7 +214,7 @@ partial class Link {
         BeginInvoke(new Action(()=>{
             if(!connected)return;
             detail=text+"\nПапка на получателе · Загрузки / SwitchLink";
-            if(view!=null && windowed)view.Text="SwitchLink   ·   "+text;
+            if(view!=null && windowed)view.Text=ViewerCaption+"   ·   "+text;
             Invalidate();
         }));
     }

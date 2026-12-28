@@ -44,7 +44,7 @@ partial class Link {
     view.Show();if(!windowed)view.Bounds=target;
     view.Activate();SetForegroundWindow(view.Handle);
     if(GetForegroundWindow()!=view.Handle){view.Hide();State("Ноутбук подключён","Windows не дала фокус. Повтори переключение.",true);return;}
-    active=true;AttachShortcuts();StartStream();Confine();Cursor.Position=Center();
+    ResetStats();RefreshTitles();active=true;AttachShortcuts();StartStream();Confine();Cursor.Position=Center();
    }
   }
   base.WndProc(ref m);
@@ -84,7 +84,7 @@ partial class Link {
    view.TopMost=!windowed;
    view.FormBorderStyle=windowed?FormBorderStyle.Sizable:FormBorderStyle.None;
    if(windowed) {
-    view.Text="SwitchLink   ·   "+modeLabel+"   ·   F3  Монитор     F4  Во весь экран     ·     Перетащи файлы сюда";
+    view.Text=ViewerCaption+"   ·   F3  Монитор     F4  Во весь экран     ·     Перетащи файлы сюда";
     view.Bounds=screen.WorkingArea.Contains(savedWindow)&&!savedWindow.IsEmpty?savedWindow:WindowBounds(screen.WorkingArea);
    } else view.Bounds=target;
    view.Activate();RegisterMouse();Confine();Cursor.Position=Center();
@@ -94,7 +94,7 @@ partial class Link {
   if(!active)return;
   active=false;FreeInput();
   view.Hide();Cursor.Position=before;SetForegroundWindow(previous);Send(0);
-  ClearFrames();
+  ClearFrames();ResetStats();
  }
  void RemoveViewer(){
   pulse.Stop();DetachShortcuts();
@@ -107,6 +107,7 @@ partial class Link {
   windowed=false;
   view=new Viewer{FormBorderStyle=FormBorderStyle.None,StartPosition=FormStartPosition.Manual,TopMost=true,ShowInTaskbar=false,KeyPreview=true};
   picture=new PictureBox{Dock=DockStyle.Fill,BackColor=Color.Black,SizeMode=PictureBoxSizeMode.Zoom};
+  picture.Paint+=(s,e)=>CountPaint();
   view.Controls.Add(picture);
   view.motion=(x,y)=>{if(active&&game&&(x!=0||y!=0))Send(5,x,y);};
   RegisterMouse();DropTarget(picture);

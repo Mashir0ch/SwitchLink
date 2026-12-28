@@ -41,12 +41,13 @@ partial class Link {
   try {
    while(true){
     int cmd=read.ReadInt32(),a=read.ReadInt32(),b=read.ReadInt32();
-    if(cmd>=10){HandleExtra(cmd,a);continue;}
+    if(cmd>=10){HandleExtra(cmd,a,b);continue;}
     if(cmd==0){active=false;ReleaseAll();next.Set();continue;}
     if(cmd==1){
      width=Math.Max(640,Math.Min(1920,a));
      if(!extended)Interlocked.Exchange(ref pending,0);
      Interlocked.Increment(ref streamEpoch);
+     requestTurbo=extended && b==TurboRequest;
      requestGpu=extended && useGpu && b==H264Request;
      active=true;next.Set();continue;
     }
@@ -75,11 +76,11 @@ partial class Link {
    if(n<0){ReceiveText(-n);continue;}
    if(n==0||n>8388608)throw new IOException();
    int gen=Volatile.Read(ref generation);
-   CloseDecoder();Mode("JPEG");
+   CloseDecoder();if(!modeReported)Mode("JPEG");
    var frame=new Frame(read,n);
-   Send(2);
+   AckFrame();
    if(active && gen==Volatile.Read(ref generation)){
-    frame.Decode();
+    frame=DecodeJpeg(frame);
     QueueFrame(frame,gen);
    } else frame.Dispose();
   }

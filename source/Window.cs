@@ -42,7 +42,7 @@ partial class Link {
     public Link() {
         using(var g=CreateGraphics()) scale=g.DpiX/96f;
         AutoScaleMode=AutoScaleMode.None;DoubleBuffered=true;
-        Text="SwitchLink";StartPosition=FormStartPosition.CenterScreen;
+        Text=AppTitle;StartPosition=FormStartPosition.CenterScreen;
         FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;
         ClientSize=new Size(Px(536),Px(466));BackColor=Night;ForeColor=Ink;
         pc=ActionButton(this,"Найти ноутбук",32,299,229,50,true,()=>Start(false));
@@ -57,14 +57,14 @@ partial class Link {
         display.SelectedIndex=Math.Max(0,Array.FindIndex(screens,s=>!s.Primary));
         key.Items.AddRange(new object[]{"F8","F9","F10","F11","Pause","CapsLock"});key.SelectedIndex=0;
         size.Items.AddRange(new object[]{"1280","1600","1920","960"});size.SelectedIndex=0;
-        Caption("Обновления  ·  GitHub",0,160,262,25);
-        check=ActionButton(prefs,"Проверить",324,154,148,36,false,()=>CheckUpdate(false));
-        updateHelp=Caption("",0,204,472,58);
+        Caption("Обновления  ·  GitHub",0,203,262,25);
+        check=ActionButton(prefs,"Проверить",324,197,148,36,false,()=>CheckUpdate(false));
+        updateHelp=Caption("",0,237,472,58);
         SetupVideoOptions();
         reset=ActionButton(prefs,"Забыть пару",0,315,184,45,false,Forget);
         ActionButton(prefs,"Готово",258,315,214,45,true,()=>ShowOptions(false));
         prefs.Visible=false;SetupSharing();
-        pulse.Tick+=(s,e)=>{if(socket!=null&&socket.Connected)Send(9);else pulse.Stop();};
+        pulse.Tick+=(s,e)=>{SampleStats();if(socket!=null&&socket.Connected)Send(9);else pulse.Stop();};
         animate.Tick+=(s,e)=>{tick++;Invalidate(Box(215,102,106,32));};
         Shown+=(s,e)=>{
             Restore();Home("");CheckUpdate(true);
@@ -73,7 +73,7 @@ partial class Link {
     }
     void Forget() {
         if(busy)return;
-        if(MessageBox.Show(this,"Забыть это устройство? Сбрось пару и на втором устройстве.","SwitchLink",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+        if(MessageBox.Show(this,"Забыть это устройство? Сбрось пару и на втором устройстве.",AppTitle,MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
         File.Delete(config);paired=false;token=fingerprint="";saved=null;reset.Visible=false;
     }
     void ShowOptions(bool show) {
@@ -90,7 +90,7 @@ partial class Link {
         }
     }
     void Home(string message) {
-        Text="SwitchLink";animate.Stop();cancel.Visible=false;
+        Text=AppTitle;animate.Stop();cancel.Visible=false;
         settings.Visible=true;
         pc.Visible=!paired||!pairedHost;laptop.Visible=!paired||pairedHost;
         pc.Bounds=Box(32,299,paired?472:229,50);
@@ -120,8 +120,7 @@ partial class Link {
         using(var green=new SolidBrush(Mint))
         using(var grey=new SolidBrush(Line)) {
             g.DrawArc(accent,34,27,17,17,65,230);g.DrawArc(accent,44,27,17,17,-115,230);
-            Draw(g,"SwitchLink",69,16,206,36,21,Ink,true);
-            Draw(g,options?"НАСТРОЙКИ":busy?(server?"НОУТБУК":"ОСНОВНОЙ ПК"):"ВЕРСИЯ  "+Updater.VersionText,348,20,160,29,12,Muted,true,true);
+            DrawVersions(g);
             if(options)return;
             g.DrawLine(pen,32,63,504,63);g.DrawLine(pen,32,376,504,376);
             using(var left=new Pen(connected||!server&&busy?Mint:Muted,2.4f))
@@ -130,7 +129,7 @@ partial class Link {
                 g.DrawRectangle(right,333,100,55,36);g.DrawLine(right,324,141,397,141);
                 for(int i=0;i<6;i++)g.FillEllipse(connected||busy&&(tick%6==i)?green:grey,225+i*16,116,6,6);
             }
-            Draw(g,title,18,161,500,44,26,Ink,true,true);
+            Draw(g,title,18,connected?168:161,500,44,26,Ink,true,true);
             Draw(g,detail,30,207,476,78,15,Muted,false,true);
             Draw(g,updateText,30,389,340,46,13,Muted);
             if(busy) Draw(g,connected&&modeLabel!=""?modeLabel:lastNetwork==""?"Домашняя сеть":lastNetwork,372,389,134,46,13,Mint,false,true);

@@ -70,7 +70,8 @@ partial class Link {
                         if(requestGpu && TryHardware(r,w&~1,h&~1,2))continue;
                         hardwareFailed=true;
                     }
-                    if(useGpu && GpuVideo.Available && ValidSize(w,h))capture=GpuVideo.Open(3,w,h);
+                    if((requestTurbo||requestGpu) && TurboVideo(r,w,h,period))continue;
+                    if(requestGpu && GpuVideo.Available && ValidSize(w,h))capture=GpuVideo.Open(3,w,h);
                     Mode(capture==IntPtr.Zero?"JPEG":"DXGI · JPEG");
                     using(var dst=new Bitmap(w,h,PixelFormat.Format32bppRgb))
                     using(var canvas=Graphics.FromImage(dst)) {
@@ -136,6 +137,13 @@ partial class Link {
                 pos+=got;
             }
             stream=new MemoryStream(data,0,length,false);
+        }
+        internal Frame WithTurbo(FastJpeg decoder) {
+            int w,h,n=(int)stream.Length;
+            if(!decoder.Size(data,n,out w,out h))return null;
+            var bitmap=Rent(w,h);
+            if(decoder.Decode(data,n,bitmap))return new Frame(bitmap);
+            Return(bitmap);return null;
         }
         internal void Decode(){
             Image=System.Drawing.Image.FromStream(stream,false,true);
